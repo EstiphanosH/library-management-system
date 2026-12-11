@@ -1,0 +1,7 @@
+import { Link, useNavigate } from 'react-router-dom';
+import { useReadingList } from '../context/ReadingListContext.jsx';
+import { useAuth } from '../context/AuthContext.jsx';
+export default function ReadingListPage() {
+  const { books, removeBook, clearList } = useReadingList(); const { user } = useAuth(); const navigate = useNavigate();
+  return <main className="page-container subpage"><span className="eyebrow">Your personal shelf</span><h1>Reading list</h1><p className="muted">Keep the books you want to come back to in one place.</p>{!books.length ? <div className="state-panel"><h3>Your list is waiting for its first book</h3><p>Save titles from the catalog to collect them here.</p><Link to="/" className="button">Explore books</Link></div> : <><div className="reading-list-items">{books.map((book) => <article key={book.id} className="reading-item"><div className="mini-cover">{book.title.slice(0,1)}</div><div><Link to={`/books/${book.id}`}><strong>{book.title}</strong></Link><p>{book.author}</p><small>{book.genre?.name}</small></div><button className="text-button danger" onClick={() => removeBook(book.id)}>Remove</button></article>)}</div><div className="reading-actions"><button className="button button-outline" onClick={clearList}>Clear list</button>{user ? <button className="button" onClick={() => navigate('/borrow')}>Request selected books</button> : <button className="button" onClick={() => navigate('/login', { state: { from: { pathname: '/borrow' } } })}>Log in to borrow</button>}</div></>}</main>;
+}

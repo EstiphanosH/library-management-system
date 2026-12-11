@@ -7,103 +7,134 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-// ======================================
-// USER ROLES
-// ======================================
-
 enum Role {
   PATRON
   LIBRARIAN
 }
 
-// ======================================
-// USER MODEL
-// ======================================
+enum BorrowStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  RETURNED
+}
+
+enum BookingStatus {
+  PENDING
+  CONFIRMED
+  CANCELLED
+}
 
 model User {
-  id        String @id @default(uuid()) @db.Uuid
-  firstName String
-  lastName  String
-  email     String @unique
-  password  String
-  role      Role   @default(PATRON)
-
-  reviews Review[]
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
+  id             String          @id @default(uuid()) @db.Uuid
+  firstName      String
+  lastName       String
+  email          String          @unique
+  password       String
+  role           Role            @default(PATRON)
+  reviews        Review[]
+  borrowRequests BorrowRequest[]
+  bookings       Booking[]
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
   @@index([role])
   @@map("users")
 }
 
-// ======================================
-// GENRE MODEL
-// ======================================
-
 model Genre {
-  id          String  @id @default(uuid()) @db.Uuid
-  name        String  @unique
-  slug        String  @unique
+  id          String   @id @default(uuid()) @db.Uuid
+  name        String   @unique
+  slug        String   @unique
   description String?
-
-  books Book[]
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  books       Book[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
   @@map("genres")
 }
 
-// ======================================
-// BOOK MODEL
-// ======================================
-
 model Book {
-  id            String  @id @default(uuid()) @db.Uuid
-  isbn          String  @unique
-  title         String
-  author        String
-  description   String?
-  publishedYear Int?
-
-  totalCopies     Int @default(1)
-  availableCopies Int @default(1)
-
-  genreId String @db.Uuid
-
-  genre Genre @relation(fields: [genreId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-
-  reviews Review[]
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
+  id              String          @id @default(uuid()) @db.Uuid
+  isbn            String          @unique
+  title           String
+  author          String
+  description     String?
+  publishedYear   Int?
+  totalCopies     Int             @default(1)
+  availableCopies Int             @default(1)
+  genreId         String          @db.Uuid
+  genre           Genre           @relation(fields: [genreId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  reviews         Review[]
+  borrowRequests  BorrowRequest[]
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
   @@index([genreId])
   @@index([title])
   @@index([author])
   @@map("books")
 }
 
-// ======================================
-// REVIEW MODEL
-// ======================================
-
 model Review {
-  id     String @id @default(uuid()) @db.Uuid
-  bookId String @db.Uuid
-  userId String @db.Uuid
-
-  rating  Int
-  comment String?
-
-  book Book @relation(fields: [bookId], references: [id], onDelete: Cascade)
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
+  id        String   @id @default(uuid()) @db.Uuid
+  bookId    String   @db.Uuid
+  userId    String   @db.Uuid
+  rating    Int
+  comment   String?
+  book      Book     @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-
   @@unique([bookId, userId])
   @@index([userId])
   @@map("reviews")
+}
+
+model BorrowRequest {
+  id         String       @id @default(uuid()) @db.Uuid
+  userId     String       @db.Uuid
+  bookId     String       @db.Uuid
+  status     BorrowStatus @default(PENDING)
+  requestDate DateTime    @default(now())
+  dueDate    DateTime?
+  returnedAt DateTime?
+  fineAmount Float        @default(0)
+  notes      String?
+  user       User         @relation(fields: [userId], references: [id], onDelete: Restrict)
+  book       Book         @relation(fields: [bookId], references: [id], onDelete: Restrict)
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
+  @@index([userId, status])
+  @@index([bookId, status])
+  @@map("borrow_requests")
+}
+
+model Space {
+  id          String    @id @default(uuid()) @db.Uuid
+  name        String    @unique
+  description String?
+  capacity    Int       @default(1)
+  location    String?
+  isActive    Boolean   @default(true)
+  bookings    Booking[]
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  @@map("spaces")
+}
+
+model Booking {
+  id        String        @id @default(uuid()) @db.Uuid
+  userId    String        @db.Uuid
+  spaceId   String        @db.Uuid
+  date      DateTime      @db.Date
+  startTime String
+  endTime   String
+  status    BookingStatus @default(PENDING)
+  purpose   String?
+  user      User          @relation(fields: [userId], references: [id], onDelete: Restrict)
+  space     Space         @relation(fields: [spaceId], references: [id], onDelete: Restrict)
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+  @@index([spaceId, date, status])
+  @@index([userId])
+  @@map("bookings")
 }

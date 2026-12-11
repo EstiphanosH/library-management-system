@@ -15,10 +15,8 @@ describe('AppController', () => {
   });
 
   describe('root', () => {
-    it('should return the API status message', () => {
-      expect(appController.getHello()).toBe(
-        'Library Management System API is running!',
-      );
+    it('should return "Library Management System API is running!"', () => {
+      expect(appController.getHello()).toBe('Library Management System API is running!');
     });
   });
 });

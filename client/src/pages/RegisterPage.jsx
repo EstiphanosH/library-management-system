@@ -1,0 +1,9 @@
+import { useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { api } from '../services/api.js';
+import { useAuth } from '../context/AuthContext.jsx';
+export default function RegisterPage() {
+  const [form, setForm] = useState({ firstName: '', lastName: '', email: '', password: '' }); const [error, setError] = useState(''); const [busy, setBusy] = useState(false); const { login } = useAuth(); const navigate = useNavigate();
+  async function submit(e) { e.preventDefault(); setError(''); setBusy(true); try { const result = await api('/auth/register', { method: 'POST', body: JSON.stringify(form) }); login(result); navigate('/'); } catch (err) { setError(err.message); } finally { setBusy(false); } }
+  return <main className="auth-page"><form className="auth-card" onSubmit={submit}><span className="eyebrow">Become a member</span><h1>Make room for stories.</h1><p className="muted">Create your account and start building your reading life.</p>{error && <div className="form-error">{error}</div>}<div className="form-two"><label>First name<input required value={form.firstName} onChange={(e) => setForm({ ...form, firstName: e.target.value })}/></label><label>Last name<input required value={form.lastName} onChange={(e) => setForm({ ...form, lastName: e.target.value })}/></label></div><label>Email address<input type="email" required autoComplete="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })}/></label><label>Password<input type="password" minLength="8" required autoComplete="new-password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })}/><small>Use at least 8 characters.</small></label><button className="button button-full" disabled={busy}>{busy ? 'Creating account…' : 'Create account'}</button><p className="auth-switch">Already a member? <Link to="/login">Sign in</Link></p></form></main>;
+}

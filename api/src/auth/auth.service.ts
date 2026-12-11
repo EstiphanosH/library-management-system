@@ -1,82 +1,39 @@
-import {
-  ConflictException,
-  Injectable,
-  UnauthorizedException,
-} from '@nestjs/common';
-import { JwtService } from '@nestjs/jwt';
-import { Prisma, Role } from '@prisma/client';
-import bcrypt from 'bcryptjs';
+import { Injectable, ConflictException, UnauthorizedException, BadRequestException } from '@nestjs/common';
+import { randomBytes, scrypt as scryptCallback, timingSafeEqual } from 'node:crypto';
+import { promisify } from 'node:util';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { getJwtSecret } from './jwt-secret.js';
-import { LoginDto } from './dto/login.dto.js';
-import { RegisterDto } from './dto/register.dto.js';
-
-const publicUserSelect = {
-  id: true,
-  firstName: true,
-  lastName: true,
-  email: true,
-  role: true,
-} satisfies Prisma.UserSelect;
-
-export interface PublicUser {
-  id: string;
-  firstName: string;
-  lastName: string;
-  email: string;
-  role: Role;
+import { signToken } from '../common/jwt.js';
+const scrypt = promisify(scryptCallback);
+async function hashPassword(password: string): Promise<string> {
+  const salt = randomBytes(16).toString('hex');
+  const key = await scrypt(password, salt, 64) as Buffer;
+  return `scrypt:${salt}:${key.toString('hex')}`;
 }
-
+async function verifyPassword(password: string, stored: string): Promise<boolean> {
+  const [scheme, salt, hash] = stored.split(':');
+  if (scheme !== 'scrypt' || !salt || !hash) return false;
+  const derived = await scrypt(password, salt, 64) as Buffer;
+  const expected = Buffer.from(hash, 'hex');
+  return derived.length === expected.length && timingSafeEqual(derived, expected);
+}
 @Injectable()
 export class AuthService {
-  constructor(
-    private readonly prisma: PrismaService,
-    private readonly jwtService: JwtService,
-  ) {}
-
-  async register(registerDto: RegisterDto) {
-    const password = await bcrypt.hash(registerDto.password, 12);
-    let user: Prisma.UserGetPayload<{ select: typeof publicUserSelect }>;
-    try {
-      user = await this.prisma.user.create({
-        data: {
-          firstName: registerDto.firstName,
-          lastName: registerDto.lastName,
-          email: registerDto.email,
-          password,
-        },
-        select: publicUserSelect,
-      });
-    } catch (error) {
-      if (
-        error instanceof Prisma.PrismaClientKnownRequestError &&
-        error.code === 'P2002'
-      ) {
-        throw new ConflictException('An account with this email already exists');
-      }
-      throw error;
-    }
-
-    return this.createAuthResponse(user);
+  constructor(private readonly prisma: PrismaService) {}
+  async register(input: { firstName: string; lastName: string; email: string; password: string }) {
+    const firstName = input.firstName?.trim(); const lastName = input.lastName?.trim();
+    const email = input.email?.trim().toLowerCase(); const password = input.password;
+    if (!firstName || !lastName || !/^\S+@\S+\.\S+$/.test(email ?? '') || typeof password !== 'string' || password.length < 8)
+      throw new BadRequestException('Provide firstName, lastName, a valid email, and a password of at least 8 characters.');
+    if (await this.prisma.user.findUnique({ where: { email } })) throw new ConflictException('Email is already registered');
+    const user = await this.prisma.user.create({ data: { firstName, lastName, email, password: await hashPassword(password) }, select: { id: true, firstName: true, lastName: true, email: true, role: true } });
+    return { user, accessToken: signToken({ sub: user.id, email: user.email, role: user.role }) };
   }
-
-  async login(loginDto: LoginDto) {
-    const user = await this.prisma.user.findUnique({
-      where: { email: loginDto.email },
-    });
-    if (!user || !(await bcrypt.compare(loginDto.password, user.password))) {
-      throw new UnauthorizedException('Invalid email or password');
-    }
-
-    const { password: _password, ...publicUser } = user;
-    return this.createAuthResponse(publicUser);
-  }
-
-  private async createAuthResponse(user: PublicUser) {
-    const accessToken = await this.jwtService.signAsync(
-      { sub: user.id, email: user.email, role: user.role },
-      { secret: getJwtSecret() },
-    );
-    return { user, accessToken };
+  async login(input: { email: string; password: string }) {
+    const email = input.email?.trim().toLowerCase();
+    if (!email || !input.password) throw new BadRequestException('Email and password are required');
+    const user = await this.prisma.user.findUnique({ where: { email } });
+    if (!user || !(await verifyPassword(input.password, user.password))) throw new UnauthorizedException('Invalid email or password');
+    const { password: _password, ...safeUser } = user;
+    return { user: safeUser, accessToken: signToken({ sub: user.id, email: user.email, role: user.role }) };
   }
 }

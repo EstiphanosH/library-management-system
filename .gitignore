@@ -1,0 +1,8 @@
+**/node_modules/
+**/dist/
+**/.env
+!client/.env.example
+**/.env.*.local
+**/coverage/
+**/*.tsbuildinfo
+.DS_Store

@@ -1,0 +1,6 @@
+import { Link } from 'react-router-dom';
+import { useReadingList } from '../context/ReadingListContext.jsx';
+export default function BookCard({ book }) {
+  const { books, addBook, removeBook } = useReadingList(); const saved = books.some((item) => item.id === book.id);
+  return <article className="book-card"><div className="book-cover"><span className="cover-genre">{book.genre?.name || 'Library edition'}</span><div className="cover-art">{book.title?.slice(0, 1)?.toUpperCase()}</div><span className="cover-author">{book.author}</span></div><div className="book-card-body"><span className="eyebrow">{book.publishedYear || 'Publication year n/a'}</span><h3><Link to={`/books/${book.id}`}>{book.title}</Link></h3><p className="muted">{book.author}</p><div className="book-card-footer"><span className={book.availableCopies > 0 ? 'availability' : 'unavailable'}>{book.availableCopies > 0 ? `${book.availableCopies} available` : 'Currently unavailable'}</span><button className={`save-button ${saved ? 'saved' : ''}`} onClick={() => saved ? removeBook(book.id) : addBook(book)} aria-label={saved ? 'Remove from reading list' : 'Add to reading list'}>{saved ? '♥' : '♡'}</button></div></div></article>;
+}
